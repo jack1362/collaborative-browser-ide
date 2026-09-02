@@ -1,0 +1,39 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Launch Collab IDE",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "windows": {
+        "runtimeExecutable": "npm.cmd"
+      },
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "serverReadyAction": {
+        "pattern": "Local:\\s+(https?://\\S+)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      },
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Launch Collaboration Server",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "& \"${workspaceFolder}\\.venv\\Scripts\\python.exe\" -m uvicorn backend.app.main:app --reload --reload-dir backend --port 8000"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Launch Collab IDE + Collaboration",
+      "configurations": [
+        "Launch Collaboration Server",
+        "Launch Collab IDE"
+      ],
+      "stopAll": true
+    }
+  ]
+}
