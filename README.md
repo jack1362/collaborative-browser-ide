@@ -16,7 +16,7 @@ Choose a display name to start your own workspace. Share its invitation link to 
 | --- | --- |
 | ![Screen for starting a workspace](docs/screenshots/new-workspace.png) | ![Screen for joining a collaboration room](docs/screenshots/invitation.png) |
 
-## Five languages, one editor
+## Five languages
 
 Write and run Python, JavaScript, TypeScript, Lua, and SQL in the browser.
 Keep several files open in tabs, with output, errors, and execution controls alongside your code.
