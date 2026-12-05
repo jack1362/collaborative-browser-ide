@@ -1,0 +1,35 @@
+services:
+  frontend:
+    image: "${IMAGE_REPOSITORY}-frontend:${IMAGE_TAG}"
+    environment:
+      # Public TLS terminates at Synology nginx or Cloudflare Tunnel.
+      SITE_ADDRESS: ":80"
+    ports:
+      - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-18080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backend:
+    image: "${IMAGE_REPOSITORY}-backend:${IMAGE_TAG}"
+    environment:
+      COLLAB_ALLOWED_ORIGINS: "${ALLOWED_ORIGINS}"
+      COLLAB_ROOM_TTL_SECONDS: "${ROOM_TTL_SECONDS:-86400}"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+networks:
+  default:
+    name: collab-ide

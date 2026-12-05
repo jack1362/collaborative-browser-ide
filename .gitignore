@@ -22,6 +22,15 @@ dist-ssr
 .env.*
 !.env.example
 
+# Terraform working data and local variable values
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars
+crash.log
+crash.*.log
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

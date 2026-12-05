@@ -1,0 +1,9 @@
+.git
+.github
+.pnpm-store
+.venv
+dist
+docs
+infra
+node_modules
+*.log

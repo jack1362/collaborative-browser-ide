@@ -1,0 +1,128 @@
+name: Deploy production
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      vars.PRODUCTION_DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      PUBLIC_DOMAIN: ${{ vars.PRODUCTION_DOMAIN }}
+      ALLOWED_ORIGINS: ${{ vars.PRODUCTION_ALLOWED_ORIGINS }}
+      DEPLOY_PATH: ${{ vars.PRODUCTION_DEPLOY_PATH }}
+      DOCKER_COMMAND: ${{ vars.PRODUCTION_DOCKER_COMMAND }}
+      FRONTEND_BIND_ADDRESS: ${{ vars.PRODUCTION_BIND_ADDRESS }}
+      FRONTEND_PORT: ${{ vars.PRODUCTION_HTTP_PORT }}
+      SERVER_HOST: ${{ secrets.SERVER_HOST }}
+      SERVER_USER: ${{ secrets.SERVER_USER }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set image coordinates
+        id: image
+        shell: bash
+        run: |
+          echo "repository=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "tag=${{ github.event.workflow_run.head_sha || github.sha }}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/frontend.Dockerfile
+          push: true
+          tags: |
+            ${{ steps.image.outputs.repository }}-frontend:${{ steps.image.outputs.tag }}
+            ${{ steps.image.outputs.repository }}-frontend:latest
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/backend.Dockerfile
+          push: true
+          tags: |
+            ${{ steps.image.outputs.repository }}-backend:${{ steps.image.outputs.tag }}
+            ${{ steps.image.outputs.repository }}-backend:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Connect runner to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: ${{ vars.TAILSCALE_CI_TAG }}
+          ping: ${{ secrets.SERVER_HOST }}
+
+      - name: Configure SSH
+        shell: bash
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.SERVER_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "${{ secrets.SERVER_SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Install deployment definition
+        shell: bash
+        run: |
+          test -n "$PUBLIC_DOMAIN"
+          test -n "$DEPLOY_PATH"
+          test -n "$FRONTEND_PORT"
+          [[ "$FRONTEND_PORT" =~ ^[0-9]+$ ]]
+          allowed_origins="${ALLOWED_ORIGINS:-https://$PUBLIC_DOMAIN}"
+          bind_address="${FRONTEND_BIND_ADDRESS:-127.0.0.1}"
+          ssh "$SERVER_USER@$SERVER_HOST" "mkdir -p '$DEPLOY_PATH'"
+          scp deploy/compose.prod.yaml "$SERVER_USER@$SERVER_HOST:$DEPLOY_PATH/compose.yaml"
+          printf '%s\n' \
+            "IMAGE_REPOSITORY=${{ steps.image.outputs.repository }}" \
+            "IMAGE_TAG=${{ steps.image.outputs.tag }}" \
+            "FRONTEND_BIND_ADDRESS=$bind_address" \
+            "FRONTEND_PORT=$FRONTEND_PORT" \
+            "ALLOWED_ORIGINS=$allowed_origins" \
+            "ROOM_TTL_SECONDS=86400" |
+            ssh "$SERVER_USER@$SERVER_HOST" "cat > '$DEPLOY_PATH/.env'"
+
+      - name: Start production services
+        shell: bash
+        run: |
+          docker_command="${DOCKER_COMMAND:-docker}"
+          compose_command="$docker_command compose --project-directory '$DEPLOY_PATH' -f '$DEPLOY_PATH/compose.yaml' --env-file '$DEPLOY_PATH/.env'"
+          ssh "$SERVER_USER@$SERVER_HOST" \
+            "$compose_command pull && $compose_command up -d --remove-orphans"
+
+      - name: Verify deployment
+        shell: bash
+        run: |
+          curl --fail --show-error --silent \
+            --retry 12 --retry-delay 5 --retry-all-errors \
+            "https://$PUBLIC_DOMAIN/health"

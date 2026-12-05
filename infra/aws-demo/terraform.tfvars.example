@@ -1,0 +1,6 @@
+bucket_name      = "replace-with-a-globally-unique-bucket-name"
+github_repository = "jack1362/collaborative-browser-ide"
+
+# Optional when the domain is hosted in Route 53:
+# domain_name     = "aws-ide.jacklenhart.com"
+# route53_zone_id = "Z1234567890EXAMPLE"

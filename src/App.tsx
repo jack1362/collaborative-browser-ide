@@ -41,6 +41,7 @@ type ProjectEntry = ProjectIdentity & {
 type WorkspaceProps = NamedUser & {
   session: CollaborationSession
   participants: Collaborator[]
+  collaborationStatus: CollaborationStatus
 }
 
 const PROJECT_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/
@@ -136,6 +137,7 @@ function Workspace({
   displayName,
   session,
   participants,
+  collaborationStatus,
 }: WorkspaceProps) {
   const {
     nodes,
@@ -386,7 +388,7 @@ function Workspace({
             </span>
           </button>
           <div
-            className="collaboration-status collaboration-status--connected"
+            className={`collaboration-status collaboration-status--${collaborationStatus}`}
             title={`You are ${displayName}`}
           >
             <div className="collaborator-avatars" aria-hidden="true">
@@ -401,7 +403,9 @@ function Workspace({
               ))}
             </div>
             <span>
-              {displayName} · {participants.length} online
+              {collaborationStatus === 'connected'
+                ? `${displayName} · ${participants.length} online`
+                : 'Reconnecting…'}
             </span>
           </div>
           <div className={`runtime-status runtime-status--${status}`}>
@@ -582,6 +586,7 @@ function Ide({ displayName, projectId }: NamedUser & ProjectIdentity) {
       displayName={displayName}
       session={collaboration.session}
       participants={collaboration.participants}
+      collaborationStatus={collaboration.status}
     />
   )
 }

@@ -13,8 +13,11 @@ import type {
 } from '../types/collaboration'
 import type { ProjectNode } from '../types/project'
 
+const DEFAULT_COLLABORATION_SERVER = import.meta.env.DEV
+  ? 'ws://127.0.0.1:8000/ws'
+  : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`
 const COLLABORATION_SERVER =
-  import.meta.env.VITE_COLLABORATION_URL ?? 'ws://127.0.0.1:8000/ws'
+  import.meta.env.VITE_COLLABORATION_URL || DEFAULT_COLLABORATION_SERVER
 const REMOTE_ORIGIN = Symbol('remote-collaboration-update')
 const USER_COLORS = ['#34d399', '#38bdf8', '#a78bfa', '#fb7185', '#fbbf24']
 
@@ -28,6 +31,7 @@ type ServerMessage =
   | { type: 'document-update'; update: string }
   | { type: 'awareness'; update: string }
   | { type: 'leave'; clientId: number }
+  | { type: 'pong' }
 
 type UserIdentity = {
   name: string
@@ -126,18 +130,22 @@ export function useCollaboration({
     const document = new Y.Doc()
     const nodes = document.getMap<Y.Map<unknown>>('project-nodes')
     const awareness = new Awareness(document)
-    const socketUrl = new URL(COLLABORATION_SERVER)
-
-    socketUrl.searchParams.set('project', projectId)
-    socketUrl.searchParams.set('client_id', String(document.clientID))
-
-    const socket = new WebSocket(socketUrl)
     const session: CollaborationSession = { document, nodes, awareness }
+    let socket: WebSocket | null = null
+    let reconnectTimer: number | undefined
+    let heartbeatTimer: number | undefined
+    let reconnectAttempt = 0
+    let hasConnected = false
+    let stopped = false
+    const pendingDocumentUpdates: string[] = []
 
     const send = (message: object) => {
-      if (socket.readyState === WebSocket.OPEN) {
+      if (socket?.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify(message))
+        return true
       }
+
+      return false
     }
 
     const updateParticipants = () => {
@@ -149,7 +157,11 @@ export function useCollaboration({
 
     const handleDocumentUpdate = (update: Uint8Array, origin: unknown) => {
       if (origin === REMOTE_ORIGIN) return
-      send({ type: 'document-update', update: bytesToBase64(update) })
+
+      const encodedUpdate = bytesToBase64(update)
+      if (!send({ type: 'document-update', update: encodedUpdate })) {
+        pendingDocumentUpdates.push(encodedUpdate)
+      }
     }
 
     const handleAwarenessUpdate = (
@@ -176,7 +188,7 @@ export function useCollaboration({
     awareness.on('update', handleAwarenessUpdate)
     awareness.setLocalStateField('user', identity)
 
-    socket.onmessage = (event) => {
+    const handleMessage = (event: MessageEvent) => {
       const message = JSON.parse(event.data as string) as ServerMessage
 
       if (message.type === 'sync') {
@@ -195,6 +207,19 @@ export function useCollaboration({
           initializeProject(document, nodes, initialNodes)
         }
 
+        if (hasConnected || (message.initialize && nodes.size > 0)) {
+          send({
+            type: 'document-update',
+            update: bytesToBase64(Y.encodeStateAsUpdate(document)),
+          })
+          pendingDocumentUpdates.length = 0
+        } else {
+          for (const update of pendingDocumentUpdates) {
+            send({ type: 'document-update', update })
+          }
+          pendingDocumentUpdates.length = 0
+        }
+
         setSnapshot({
           status: 'connected',
           session,
@@ -207,6 +232,8 @@ export function useCollaboration({
             encodeAwarenessUpdate(awareness, [document.clientID]),
           ),
         })
+        hasConnected = true
+        reconnectAttempt = 0
         return
       }
 
@@ -223,20 +250,54 @@ export function useCollaboration({
       }
     }
 
-    const disconnect = () => {
-      setSnapshot({
-        status: 'disconnected',
-        session: null,
-        participants: [],
-      })
+    const connect = () => {
+      if (stopped) return
+
+      const socketUrl = new URL(COLLABORATION_SERVER)
+      socketUrl.searchParams.set('project', projectId)
+      socketUrl.searchParams.set('client_id', String(document.clientID))
+
+      setSnapshot((current) => ({
+        ...current,
+        status: 'connecting',
+      }))
+
+      socket = new WebSocket(socketUrl)
+      socket.onmessage = handleMessage
+      socket.onopen = () => {
+        window.clearInterval(heartbeatTimer)
+        heartbeatTimer = window.setInterval(() => {
+          send({ type: 'ping' })
+        }, 25_000)
+      }
+      socket.onerror = () => socket?.close()
+      socket.onclose = () => {
+        window.clearInterval(heartbeatTimer)
+        if (stopped) return
+
+        setSnapshot((current) => ({
+          ...current,
+          status: 'disconnected',
+          session: hasConnected ? session : null,
+          participants: hasConnected ? current.participants : [],
+        }))
+
+        const delay = Math.min(1_000 * 2 ** reconnectAttempt, 10_000)
+        reconnectAttempt += 1
+        reconnectTimer = window.setTimeout(connect, delay)
+      }
     }
 
-    socket.onerror = disconnect
-    socket.onclose = disconnect
+    connect()
 
     return () => {
-      socket.onclose = null
-      socket.close()
+      stopped = true
+      window.clearTimeout(reconnectTimer)
+      window.clearInterval(heartbeatTimer)
+      if (socket) {
+        socket.onclose = null
+        socket.close()
+      }
       awareness.off('update', handleAwarenessUpdate)
       document.off('update', handleDocumentUpdate)
       awareness.destroy()

@@ -1,3 +1,5 @@
+import os
+import time
 from dataclasses import dataclass, field
 
 from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
@@ -10,10 +12,29 @@ class CollaborationRoom:
     awareness_updates: dict[int, str] = field(default_factory=dict)
     initialized: bool = False
     initializer_client_id: int | None = None
+    last_activity: float = field(default_factory=time.monotonic)
 
 
 app = FastAPI(title="Collab IDE Collaboration Server")
 rooms: dict[str, CollaborationRoom] = {}
+ALLOWED_ORIGINS = {
+    origin.strip()
+    for origin in os.getenv("COLLAB_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+}
+ROOM_TTL_SECONDS = int(os.getenv("COLLAB_ROOM_TTL_SECONDS", "86400"))
+
+
+def prune_inactive_rooms() -> None:
+    cutoff = time.monotonic() - ROOM_TTL_SECONDS
+    expired_room_keys = [
+        key
+        for key, room in rooms.items()
+        if not room.clients and room.last_activity < cutoff
+    ]
+
+    for key in expired_room_keys:
+        rooms.pop(key, None)
 
 
 async def broadcast(
@@ -47,6 +68,12 @@ async def collaboration_socket(
     project: str = Query(min_length=1, max_length=100),
     client_id: int = Query(ge=0),
 ) -> None:
+    origin = websocket.headers.get("origin")
+    if ALLOWED_ORIGINS and origin not in ALLOWED_ORIGINS:
+        await websocket.close(code=1008, reason="Origin is not allowed")
+        return
+
+    prune_inactive_rooms()
     await websocket.accept()
 
     key = project
@@ -71,7 +98,11 @@ async def collaboration_socket(
     try:
         while True:
             message = await websocket.receive_json()
+            if not isinstance(message, dict):
+                continue
+
             message_type = message.get("type")
+            room.last_activity = time.monotonic()
 
             if message_type == "document-update":
                 update = message.get("update")
@@ -89,11 +120,15 @@ async def collaboration_socket(
                     room.awareness_updates[client_id] = update
                     await broadcast(room, message, exclude=websocket)
 
+            elif message_type == "ping":
+                await websocket.send_json({"type": "pong"})
+
     except WebSocketDisconnect:
         pass
     finally:
         room.clients.pop(websocket, None)
         room.awareness_updates.pop(client_id, None)
+        room.last_activity = time.monotonic()
 
         if not room.initialized and room.initializer_client_id == client_id:
             room.initializer_client_id = None

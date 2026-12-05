@@ -1,0 +1,52 @@
+name: Deploy AWS demo
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: aws-demo
+    env:
+      AWS_REGION: ${{ vars.AWS_DEMO_REGION }}
+      S3_BUCKET: ${{ vars.AWS_DEMO_BUCKET }}
+      DISTRIBUTION_ID: ${{ vars.AWS_DEMO_DISTRIBUTION_ID }}
+      VITE_COLLABORATION_URL: ${{ vars.AWS_DEMO_COLLABORATION_URL }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build
+
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEMO_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Upload versioned assets
+        run: >-
+          aws s3 sync dist "s3://$S3_BUCKET"
+          --delete
+          --exclude "index.html"
+          --cache-control "public,max-age=31536000,immutable"
+
+      - name: Upload application shell
+        run: >-
+          aws s3 cp dist/index.html "s3://$S3_BUCKET/index.html"
+          --cache-control "no-cache"
+          --content-type "text/html"
+
+      - name: Invalidate CloudFront
+        run: >-
+          aws cloudfront create-invalidation
+          --distribution-id "$DISTRIBUTION_ID"
+          --paths "/*"

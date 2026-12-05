@@ -7,7 +7,9 @@ Run the commands below from the repository root.
 A browser-based collaborative IDE built incrementally. Python, JavaScript,
 TypeScript, Lua, and SQL run locally in each browser, while a FastAPI WebSocket relay
 synchronizes one in-memory Yjs project document between collaborators. There is
-no server database, authentication, durable persistence, Docker, Redis, or AI yet.
+no server database, authentication, durable persistence, Redis, or AI yet.
+Docker, Caddy, GitHub Actions, and an optional AWS demo stack support deployment;
+see the [deployment guide](DEPLOYMENT.md).
 
 ## What works
 
