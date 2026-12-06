@@ -1,6 +1,7 @@
 # Collab IDE
 
 A browser-based coding IDE for writing, running, and sharing code together.
+https://ide.jacklenhart.com
 
 ## Code together
 
