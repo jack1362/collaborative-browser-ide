@@ -170,9 +170,11 @@ tokens, or Synology paths in repository files.
 
 Do not enable production deployment until Container Manager, the deployment
 directory, SSH access, Docker permissions, public route, DNS, and firewall are
-ready. Once enabled, a successful CI run on main builds immutable frontend and
-backend images, publishes them to GHCR, installs the Compose definition, starts
-the services on the high port, and verifies the public health endpoint.
+ready. Once enabled, CI builds immutable frontend and backend images and
+publishes them to GHCR. After CI succeeds, the production workflow streams the
+Compose definition to the NAS over SSH, pulls those exact images, starts the
+services on the high port, and verifies the public health endpoint. This SSH
+streaming step does not require Synology's optional SCP subsystem.
 
 To add an AWS demo hostname later, set PRODUCTION_ALLOWED_ORIGINS to both
 origins, separated by a comma. For example:
