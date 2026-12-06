@@ -3,11 +3,11 @@ FROM node:22-alpine AS build
 WORKDIR /app
 RUN corepack enable
 
-COPY package.json pnpm-lock.yaml ./
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
-COPY index.html tsconfig*.json vite.config.ts ./
-COPY src ./src
+COPY frontend/index.html frontend/tsconfig*.json frontend/vite.config.ts ./
+COPY frontend/src ./src
 RUN pnpm build
 
 FROM caddy:2-alpine

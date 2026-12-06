@@ -2,7 +2,8 @@
 
 [Back to the project overview](../README.md)
 
-Run the commands below from the repository root.
+Run the backend commands below from the repository root. The frontend commands
+run from the `frontend` directory.
 
 A browser-based collaborative IDE built incrementally. Python, JavaScript,
 TypeScript, Lua, and SQL run locally in each browser, while a FastAPI WebSocket relay
@@ -51,9 +52,10 @@ see the [deployment guide](DEPLOYMENT.md).
 Node.js 20.19+ or 22.12+ is required by Vite 8.
 
 ```bash
-pnpm install
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+cd frontend
+pnpm install
 pnpm dev
 ```
 
@@ -85,6 +87,8 @@ Open the **Run and Debug** view, select
 The equivalent npm setup for a new empty directory is:
 
 ```bash
+mkdir frontend
+cd frontend
 npm create vite@latest . -- --template react-ts
 npm install
 npm install @monaco-editor/react monaco-editor pyodide wasmoon sql.js yjs y-protocols lucide-react

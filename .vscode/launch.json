@@ -10,7 +10,7 @@
       "windows": {
         "runtimeExecutable": "npm.cmd"
       },
-      "cwd": "${workspaceFolder}",
+      "cwd": "${workspaceFolder}\\frontend",
       "console": "integratedTerminal",
       "serverReadyAction": {
         "pattern": "Local:\\s+(https?://\\S+)",

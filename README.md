@@ -40,6 +40,13 @@ The database is local, not shared with collaborators, and resets on refresh.
 
 Built with React, TypeScript, Monaco Editor, Python/FastAPI, Yjs, WebSockets, and browser runtimes including Pyodide, Wasmoon, and sql.js.
 
+## Repository layout
+
+The React/Vite application and its JavaScript dependencies live in
+`frontend/`. The FastAPI application, Python dependencies, and backend tests
+live in `backend/`. Deployment definitions remain at the repository root so
+they can build and run both applications together.
+
 ## Deployment
 
 The permanent production deployment runs in Synology Container Manager. The

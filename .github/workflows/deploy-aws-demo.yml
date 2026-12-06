@@ -19,13 +19,19 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
       - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+        working-directory: frontend
       - run: pnpm lint
+        working-directory: frontend
       - run: pnpm build
+        working-directory: frontend
 
       - uses: aws-actions/configure-aws-credentials@v5
         with:
@@ -34,14 +40,14 @@ jobs:
 
       - name: Upload versioned assets
         run: >-
-          aws s3 sync dist "s3://$S3_BUCKET"
+          aws s3 sync frontend/dist "s3://$S3_BUCKET"
           --delete
           --exclude "index.html"
           --cache-control "public,max-age=31536000,immutable"
 
       - name: Upload application shell
         run: >-
-          aws s3 cp dist/index.html "s3://$S3_BUCKET/index.html"
+          aws s3 cp frontend/dist/index.html "s3://$S3_BUCKET/index.html"
           --cache-control "no-cache"
           --content-type "text/html"
 
