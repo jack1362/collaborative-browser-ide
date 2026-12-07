@@ -118,6 +118,14 @@ export function bindCollaboration({
           ])
         }
       }
+
+      // Monaco and Yjs must never be allowed to drift. A controlled React
+      // render or a burst of remote operations can otherwise leave Monaco
+      // with a partial view that its change listener writes back into Yjs.
+      const sharedValue = text.toString()
+      if (model.getValue() !== sharedValue) {
+        model.setValue(sharedValue)
+      }
     } finally {
       applyingSharedChange = false
     }

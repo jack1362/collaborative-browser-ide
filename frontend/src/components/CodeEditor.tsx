@@ -99,7 +99,11 @@ export function CodeEditor({
         language={languageDefinition.monacoLanguage}
         path={path}
         theme="vs-dark"
-        value={value}
+        // Yjs owns the Monaco model while collaborating. Passing React's
+        // slightly older snapshot as `value` creates a second writer that can
+        // overwrite rapid remote edits before the next render catches up.
+        value={collaboration ? undefined : value}
+        defaultValue={value}
         onChange={(nextValue) => {
           if (!collaboration) onChange(nextValue ?? '')
         }}

@@ -68,6 +68,34 @@ In a second terminal, start the collaboration server:
 Open the local URL printed by Vite once, then use **Share** and open the copied
 project URL in the second browser window.
 
+## Load-test collaboration
+
+The frontend includes a Node-based load test that creates real Yjs clients in
+one collaboration room, sends valid document and awareness updates, verifies
+fan-out delivery, and reports connection time, delivery percentage, errors,
+and p50/p95/p99 relay latency. Start the backend, then run:
+
+```bash
+cd frontend
+pnpm load-test -- --clients 10,25,50,75,100
+```
+
+Each room size uses a new isolated project ID. The ramp stops if delivery falls
+below 99% or any socket reports an error. Results from localhost measure the
+application itself; production results also include Cloudflare, the tunnel,
+the NAS, and the tester's network.
+
+For a visible production demonstration, run:
+
+```bash
+pnpm load-test -- --url wss://ide.jacklenhart.com/ws --origin https://ide.jacklenhart.com --clients 75 --room load-demo --demo-seconds 60
+```
+
+Named load bots will appear as collaborators, move valid Yjs cursors, and five
+of them will append labeled edits to a seeded Python file. Open the printed room
+URL while the command is running and enter a display name. Always use a fresh
+throwaway room: demo edits intentionally change that room's shared document.
+
 Opening the bare homepage creates a random project ID and adds it to the URL,
 for example `?project=8aef...`. Use the **Share** button to copy that complete
 URL with an additional `invite=1` marker. Browsers with the same project ID join
