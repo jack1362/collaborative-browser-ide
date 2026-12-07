@@ -1,4 +1,5 @@
-https://github.com/user-attachments/assets/755d0b89-07b7-4255-8803-e1c7e72c7400
+<img width="1920" height="1080" alt="CollabIDEDemo" src="https://github.com/user-attachments/assets/eb5324bb-75ab-4420-9f98-f8ca42da018f" />
+
 
 # Collab IDE
 
