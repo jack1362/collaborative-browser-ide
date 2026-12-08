@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
+  Check,
   FileQuestion,
   FlaskConical,
   Play,
@@ -13,6 +14,7 @@ import './App.css'
 import { CodeEditor } from './components/CodeEditor'
 import { DisplayNameGate } from './components/DisplayNameGate'
 import { FileExplorer } from './components/FileExplorer'
+import { MobileWorkspaceNav, type WorkspaceView } from './components/MobileWorkspaceNav'
 import { OutputPanel } from './components/OutputPanel'
 import { STARTER_PROJECT } from './data/starterProject'
 import { useCollaboration } from './hooks/useCollaboration'
@@ -164,6 +166,8 @@ function Workspace({
     'file' | 'tests' | 'reset-database' | null
   >(null)
   const [shareStatus, setShareStatus] = useState<'idle' | 'copied'>('idle')
+  const [workspaceView, setWorkspaceView] = useState<WorkspaceView>('editor')
+  const shellRef = useRef<HTMLElement>(null)
   const [openFileIds, setOpenFileIds] = useState<string[]>(() => [
     selectedFile.id,
   ])
@@ -198,6 +202,22 @@ function Workspace({
   const hasOpenFile = openFiles.length > 0
 
   useEffect(() => {
+    const viewport = window.visualViewport
+    const shell = shellRef.current
+    if (!viewport || !shell) return
+
+    const updateHeight = () => {
+      if (viewport.scale === 1) {
+        shell.style.setProperty('--workspace-viewport-height', `${viewport.height}px`)
+      }
+    }
+
+    updateHeight()
+    viewport.addEventListener('resize', updateHeight)
+    return () => viewport.removeEventListener('resize', updateHeight)
+  }, [])
+
+  useEffect(() => {
     session.awareness.setLocalStateField(
       'activeFile',
       hasOpenFile
@@ -223,6 +243,7 @@ function Workspace({
       currentIds.includes(fileId) ? currentIds : [...currentIds, fileId],
     )
     selectFile(fileId)
+    setWorkspaceView('editor')
     setOutput(`Run ${file.name} to see its output here.`)
     setHasError(false)
     setTestSummary(null)
@@ -230,6 +251,7 @@ function Workspace({
   }
 
   const handleRun = async () => {
+    setWorkspaceView('output')
     setOutput(`Running ${selectedFile.name}...`)
     setHasError(false)
     setTestSummary(null)
@@ -252,6 +274,7 @@ function Workspace({
 
   const handleRunTests = async () => {
     if (!selectedLanguage.supportsTests) return
+    setWorkspaceView('output')
 
     setOutput('Discovering tests/test_*.py...')
     setHasError(false)
@@ -271,6 +294,7 @@ function Workspace({
 
   const handleResetDatabase = async () => {
     if (selectedFile.language !== 'sql') return
+    setWorkspaceView('output')
 
     setOutput('Resetting SQLite database...')
     setHasError(false)
@@ -288,6 +312,7 @@ function Workspace({
   }
 
   const handlePreviewTable = async (tableName: string) => {
+    setWorkspaceView('output')
     setOutput(`Loading ${tableName}...`)
     setHasError(false)
     setTestSummary(null)
@@ -303,6 +328,7 @@ function Workspace({
     const result = createFile(name)
 
     if (result.ok && result.node.type === 'file') {
+      setWorkspaceView('editor')
       setOpenFileIds((currentIds) =>
         currentIds.includes(result.node.id)
           ? currentIds
@@ -355,7 +381,7 @@ function Workspace({
         : `Loading ${selectedLanguage.label}`
 
   return (
-    <main className="ide-shell">
+    <main className="ide-shell" ref={shellRef} data-running={isRunning}>
       <header className="topbar">
         <div className="brand" aria-label="Collab IDE">
           <span className="brand-mark" aria-hidden="true">
@@ -372,6 +398,7 @@ function Workspace({
             target="_blank"
             rel="noreferrer"
             title="Open a separate workspace in a new tab"
+            aria-label="New workspace"
           >
             <SquarePlus aria-hidden="true" />
             <span>New</span>
@@ -380,9 +407,10 @@ function Workspace({
             className="share-button"
             type="button"
             title="Copy a link to this project"
+            aria-label={shareStatus === 'copied' ? 'Invitation link copied' : 'Share workspace'}
             onClick={handleShare}
           >
-            <Share2 aria-hidden="true" />
+            {shareStatus === 'copied' ? <Check aria-hidden="true" /> : <Share2 aria-hidden="true" />}
             <span aria-live="polite">
               {shareStatus === 'copied' ? 'Copied' : 'Share'}
             </span>
@@ -417,16 +445,19 @@ function Workspace({
               className="database-button"
               type="button"
               title="Clear this browser's running SQLite database"
+              aria-label="Reset database"
               onClick={handleResetDatabase}
               disabled={status !== 'ready' || isRunning}
             >
               <RotateCcw aria-hidden="true" />
-              {executionKind === 'reset-database' ? 'Resetting' : 'Reset DB'}
+              <span>{executionKind === 'reset-database' ? 'Resetting' : 'Reset DB'}</span>
             </button>
           )}
           <button
             className="test-button"
             type="button"
+            aria-label="Run Python tests"
+            data-supported={selectedLanguage.supportsTests}
             title={
               selectedLanguage.supportsTests
                 ? 'Run Python tests'
@@ -440,7 +471,7 @@ function Workspace({
             }
           >
             <FlaskConical aria-hidden="true" />
-            {executionKind === 'tests' ? 'Testing' : 'Tests'}
+            <span>{executionKind === 'tests' ? 'Testing' : 'Tests'}</span>
           </button>
           <button
             className="run-button"
@@ -463,7 +494,9 @@ function Workspace({
         </div>
       </header>
 
-      <section className="workspace" aria-label="Code workspace">
+      <MobileWorkspaceNav view={workspaceView} onViewChange={setWorkspaceView} />
+
+      <section className="workspace" data-view={workspaceView} aria-label="Code workspace">
         <FileExplorer
           nodes={nodes}
           collaborators={participants}
@@ -479,7 +512,7 @@ function Workspace({
           onPreviewTable={handlePreviewTable}
         />
 
-        <div className="editor-pane">
+        <div className="editor-pane" id="workspace-editor">
           <div className="pane-tabs" role="tablist" aria-label="Open files">
             {openFiles.map((file) => {
               const isActive = file.id === selectedFileId
