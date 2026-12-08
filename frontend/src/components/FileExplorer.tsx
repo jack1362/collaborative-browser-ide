@@ -464,7 +464,7 @@ export function FileExplorer({
   }
 
   return (
-    <aside className="explorer-pane" aria-label="Project explorer">
+    <aside className="explorer-pane" id="workspace-files" aria-label="Project explorer">
       <div className="explorer-header">
         <span>Explorer</span>
         <div className="explorer-actions">

@@ -45,7 +45,7 @@ export function OutputPanel({
   }
 
   return (
-    <aside className="output-pane" aria-label="Program output">
+    <aside className="output-pane" id="workspace-output" aria-label="Program output">
       <div className="output-header">
         <div>
           <span className="output-title">

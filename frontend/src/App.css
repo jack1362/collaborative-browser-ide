@@ -1538,6 +1538,10 @@
   white-space: nowrap;
 }
 
+.mobile-workspace-nav {
+  display: none;
+}
+
 @media (max-width: 980px) {
   .workspace {
     grid-template-columns: 190px minmax(0, 1fr);
@@ -1554,47 +1558,190 @@
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 980px) and (max-height: 560px) and (pointer: coarse) {
+  .join-screen {
+    display: flex;
+    height: 100dvh;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .join-card {
+    flex: 0 0 auto;
+    margin: auto;
+  }
+
   .ide-shell {
-    min-height: 800px;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    height: var(--workspace-viewport-height, 100dvh);
+    min-height: 0;
   }
 
-  .runtime-status {
+  .topbar {
+    min-width: 0;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+
+  .topbar-actions {
+    gap: 3px;
+  }
+
+  .brand,
+  .topbar-actions {
+    flex-shrink: 0;
+  }
+
+  .topbar .brand-product,
+  .topbar-actions .runtime-status,
+  .collaborator-avatars,
+  .collaboration-status > span,
+  .topbar-actions .test-button[data-supported='false'],
+  .ide-shell[data-running='false'] .stop-button,
+  .ide-shell[data-running='true'] .run-button {
     display: none;
   }
 
-  .collaboration-status > span:last-child {
-    display: none;
+  .topbar-actions :is(.new-workspace-button, .share-button, .database-button, .test-button, .run-button, .stop-button) {
+    height: 44px;
+    min-width: 44px;
+    padding: 0 6px;
+  }
+
+  .topbar-actions :is(.new-workspace-button, .share-button, .database-button, .test-button) > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .topbar-actions :is(.new-workspace-button, .share-button, .database-button, .test-button) svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .mobile-workspace-nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+
+  .mobile-workspace-nav button {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 6px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    color: var(--text-muted);
+    background: transparent;
+    font: 650 13px var(--font-sans);
+    cursor: pointer;
+  }
+
+  .mobile-workspace-nav button[aria-pressed='true'] {
+    border-bottom-color: var(--accent-bright);
+    color: var(--text-strong);
+    background: var(--surface-1);
+  }
+
+  .mobile-workspace-nav button:focus-visible {
+    outline: 2px solid var(--accent-bright);
+    outline-offset: -3px;
+  }
+
+  .mobile-workspace-nav svg {
+    width: 16px;
+    height: 16px;
   }
 
   .workspace {
-    grid-template-columns: 1fr;
-    grid-template-rows: 170px minmax(340px, 1.5fr) minmax(200px, 0.8fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
   }
 
-  .explorer-pane {
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
+  .workspace:not([data-view='files']) > .explorer-pane,
+  .workspace:not([data-view='editor']) > .editor-pane,
+  .workspace:not([data-view='output']) > .output-pane {
+    display: none;
   }
 
+  .explorer-pane,
   .editor-pane {
     border-right: 0;
-    border-bottom: 1px solid var(--border);
+  }
+
+  .editor-pane,
+  .output-pane {
+    grid-template-rows: 44px minmax(0, 1fr);
   }
 
   .output-pane {
     grid-column: auto;
     border-top: 0;
   }
-}
 
-@media (max-width: 440px) {
-  .topbar {
+  .explorer-header {
+    min-height: 44px;
+  }
+
+  .explorer-actions button,
+  .clear-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .tree-file,
+  .tree-folder {
+    min-height: 44px;
+  }
+
+  .tree-node-actions {
+    position: static;
+    flex: 0 0 auto;
+    align-items: center;
+    padding-right: 5px;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .tree-node-actions button {
+    width: 40px;
+    height: 40px;
+  }
+
+  .join-form input,
+  .create-node-row input,
+  .tree-rename-form input,
+  .runtime-input-row input {
+    font-size: 16px;
+  }
+
+  .output-header > div,
+  .output-context {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .statusbar {
+    min-height: 22px;
     padding: 0 12px;
   }
 
-  .brand-product,
-  .statusbar span:not(:first-child) {
+  .statusbar span:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .topbar .brand-name {
     display: none;
   }
 }
