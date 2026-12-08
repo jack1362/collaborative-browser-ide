@@ -2,9 +2,8 @@
 
 [Back to the project overview](../README.md)
 
-The permanent site is self-hosted so it does not depend on an AWS trial. The
-optional AWS demo is a separate frontend deployment and can be destroyed without
-affecting production.
+The permanent site is self-hosted on Synology. AWS uptime monitoring and the
+optional AWS frontend demo each have their own Terraform configuration and state.
 
 ## Architecture
 
@@ -191,6 +190,66 @@ The CI workflow runs:
 
 Production deployment runs only after CI succeeds on main or after a manual
 dispatch. The PRODUCTION_DEPLOY_ENABLED variable is an additional safety switch.
+
+## AWS uptime monitoring
+
+EventBridge Scheduler invokes a Python Lambda every five minutes. Lambda sends
+HTTPS requests to `https://ide.jacklenhart.com/` and
+`https://ide.jacklenhart.com/health`. It checks for the Collab IDE page title and
+the backend's `{"status":"ok"}` response. CloudWatch records the share of
+successful checks and the response time of successful requests. These checks
+measure HTTP availability from one AWS Region. WebSocket collaboration is
+outside their coverage.
+
+Two consecutive failed check periods for either endpoint trigger an SNS email.
+A separate alarm detects when scheduled checks stop reporting. The dashboard
+also displays Lambda errors. Lambda logs are retained for 14 days.
+
+Authenticate with an AWS CLI profile that can create the monitoring resources.
+See [AWS CLI sign-in](https://docs.aws.amazon.com/signin/latest/userguide/command-line-sign-in.html).
+If you sign in with a named profile, select it in your PowerShell session.
+
+```powershell
+$env:AWS_PROFILE = "your-profile"
+aws sts get-caller-identity
+Set-Location infra/aws-monitoring
+if (-not (Test-Path terraform.tfvars)) {
+    Copy-Item terraform.tfvars.example terraform.tfvars
+}
+```
+
+Set `alert_email` in your local `terraform.tfvars`, which Git ignores. Keep
+Terraform state and any saved plan private as they can include this address.
+The default region is `us-east-1`. If the account is managed through AWS
+Projects, set `aws_region` in `terraform.tfvars` to the project’s assigned
+region from AWS Settings → Project → Additional Info. Review
+[CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/) for your account.
+
+```powershell
+terraform init
+terraform plan -out=monitoring.tfplan
+terraform apply monitoring.tfplan
+```
+
+Click **Confirm subscription** in the SNS email. Run
+`terraform output -raw dashboard_url` and open the resulting URL. After the
+next scheduled invocation, check that the dashboard shows results for both
+endpoints. To test email delivery independently of an outage, send one message
+after confirming the subscription. Use the same region as the stack.
+
+```powershell
+$topic = terraform output -raw alerts_topic_arn
+$region = terraform output -raw aws_region
+aws sns publish --region $region --topic-arn $topic --subject "Collab IDE monitoring test" --message "The uptime alert subscription is working."
+```
+
+Production deployments run independently of this stack. To retire monitoring,
+use the same AWS account, region, state, and local variable file.
+
+```powershell
+terraform plan -destroy -out=monitoring-destroy.tfplan
+terraform apply monitoring-destroy.tfplan
+```
 
 ## Optional AWS demo
 
