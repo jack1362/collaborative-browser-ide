@@ -57,9 +57,9 @@ The permanent production deployment runs in Synology Container Manager. The
 NAS's existing reverse proxy or Cloudflare Tunnel terminates public HTTPS, while
 an internal Caddy container serves the frontend and forwards WebSockets. GitHub
 Actions tests the application, publishes frontend and backend images to GHCR,
-and updates the NAS over Tailscale after CI passes. An independent Terraform
-stack can temporarily publish the frontend through AWS S3 and CloudFront for
-AWS practice.
+and updates the NAS over Tailscale after CI passes. A separate Terraform stack
+provides optional AWS uptime monitoring for the public homepage and backend
+health endpoint. The optional S3 and CloudFront frontend demo has its own stack.
 
 See [Deployment guide](docs/DEPLOYMENT.md) for the architecture, server
 bootstrap, required GitHub settings, DNS steps, and AWS teardown instructions.
